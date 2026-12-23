@@ -2,7 +2,8 @@
 import json
 import sqlite3
 from io import BytesIO
-from assessment_data import measures_text, evidence_status
+from assessment_data import measures_text, display_status
+from curriculum_ui import report_title, clean_title
 from zipfile import ZipFile
 
 import streamlit as st
@@ -10,7 +11,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
-HEAD = ("School code", "Year", "Class", "Section", "Roll", "Learner", "EMIS student code")
+HEAD = ("School code", "Year", "Class", "Section", "Roll", "Student", "EMIS student code")
 MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -63,7 +64,7 @@ def read_file(data):
         try:
             sheet = book["Roster"]
             rows = sheet.iter_rows(max_col=7)
-            if tuple(c.value for c in next(rows)) != HEAD:
+            if tuple(c.value for c in next(rows)) not in (HEAD, (*HEAD[:5], "Learner", HEAD[6])):
                 raise ValueError
             result = []
             for n, row in enumerate(rows, 2):
@@ -78,7 +79,7 @@ def read_file(data):
         finally:
             book.close()
     except Exception as exc:
-        raise ValueError("Use the downloaded Roster sheet with up to 2,000 learners. Keep school codes, rolls and student codes as text. Remove formulas.") from exc
+        raise ValueError("Use the downloaded Roster sheet with up to 2,000 students. Keep school codes, rolls and student codes as text. Remove formulas.") from exc
 
 
 def preview(db, scope, school, rows):
@@ -97,7 +98,7 @@ def preview(db, scope, school, rows):
             raise ValueError(f"Roll {roll} belongs to a different school, year, class or section.")
         s = current.get(roll)
         if not s or s["name"].strip() != name:
-            raise ValueError(f"Check roll {roll} and learner name against the active class roster.")
+            raise ValueError(f"Check roll {roll} and student name against the active class roster.")
         key = code.casefold()
         if not code or len(code) > 80 or not code.isprintable():
             raise ValueError(f"Invalid student code at roll {roll}.")
@@ -111,7 +112,7 @@ def preview(db, scope, school, rows):
             if other["student_id"] != s["id"] and (
                 other["year"] == scope[0] or other["name"].strip().casefold() != name.casefold()
             ):
-                raise ValueError(f"Code at roll {roll} conflicts with another active or archived learner.")
+                raise ValueError(f"Code at roll {roll} conflicts with another student.")
         if not s["code"]:
             changes.append((s["id"], school, code, roll, name))
     return changes
@@ -141,7 +142,7 @@ def assessment_rows(db, scope, subject, term, records):
             raise ValueError("An assessment has an unknown objective. Review the curriculum before exporting.")
         pairs = [(labels[e["source"]][k], v) for k, v in ratings.items()]
         rows.append((e["school"], *scope, e["roll"], e["name"], e["code"], term,
-                     subject, e["topic"], e["strength"], e["weakness"], e["next_step"], evidence_status(e,topics[e["source"]]) if e["source"] in topics else e["status"],
+                     subject, report_title(topics[e["source"]]) if e["source"] in topics and "unit" in topics[e["source"]] else clean_title(e["topic"]), e["strength"], e["weakness"], e["next_step"], display_status(e,topics[e["source"]]) if e["source"] in topics else e["status"],
                      measures_text(topics.get(e["source"],{}), json.loads(e["measures"] or "{}")),
                      *[item for pair in pairs for item in pair]))
     return rows
@@ -153,8 +154,8 @@ def discard():
 
 @st.dialog("Confirm EMIS links", on_dismiss=discard)
 def confirm(connect, scope, school, rows, changes):
-    st.write(f"Link {len(changes)} learners to school {school} in this local database?")
-    st.caption("Existing assessments stay with each learner. Nothing will be sent to EMIS.")
+    st.write(f"Link {len(changes)} students to school {school} in this local database?")
+    st.caption("Existing assessments stay with each student. Nothing will be sent to EMIS.")
     if st.button("Confirm links", type="primary"):
         try:
             connection = connect()
@@ -176,16 +177,16 @@ def confirm(connect, scope, school, rows, changes):
 def render(db, connect, scope, subject, term, records):
     st.info("Local Excel exchange only. No live connection to EMIS. Files use the CFA workspace format.")
     if count := st.session_state.pop("emis_saved", None):
-        st.success(f"Linked {count} learners. Existing assessments are preserved.")
+        st.success(f"Linked {count} students. Existing assessments are preserved.")
     people = roster(db, scope)
     if not people:
-        st.info("Add learners under Class roster to link more codes.")
+        st.info("Add students under Students to link more codes.")
         render_export(db, scope, subject, term, records)
         return
     linked = sum(bool(s["code"]) for s in people)
     school_row = db.execute("SELECT school FROM emis_link LIMIT 1").fetchone()
     a, b, c = st.columns(3)
-    a.metric("Active learners", len(people))
+    a.metric("Active students", len(people))
     b.metric("Linked to student codes", linked)
     c.metric("Awaiting codes", len(people)-linked)
     school = st.text_input("School code", value=school_row[0] if school_row else "",
@@ -194,7 +195,7 @@ def render(db, connect, scope, subject, term, records):
         st.info("Enter your school code to prepare the roster.")
         return
     with st.container(border=True):
-        st.subheader("1 · Match learners")
+        st.subheader("1 · Match students")
         st.caption("Use the student codes from your school records. Blank codes are skipped. Existing links cannot be overwritten.")
         base = [(school, *map(str, scope), s["roll"], s["name"], s["code"] or "") for s in people]
         mode = st.radio("Enter codes", ["In the workspace", "With Excel"], horizontal=True)
@@ -245,8 +246,8 @@ def render_export(db, scope, subject, term, records):
             headings = HEAD + ("Term", "Subject", "Topic", "Strength", "Area for improvement", "Next step", "Status", "Checklist scores")
             for i in range((max(map(len, results))-len(headings))//2):
                 headings += (f"Objective {i+1}", f"Rating {i+1}")
-            st.write(f"{len(set(x[6] for x in results))} learners · {len(results)} topic records")
+            st.write(f"{len(set(x[6] for x in results))} students · {len(results)} topic records")
             st.download_button("Download assessment review workbook", workbook("Assessments", headings, results),
                                f"CFA_{scope[0]}_{scope[1]}_{scope[2]}_{subject}_{term}.xlsx", MIME)
         else:
-            st.info("No saved assessments for linked learners in this selection.")
+            st.info("No saved assessments for linked students in this selection.")

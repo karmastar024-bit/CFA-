@@ -1,6 +1,7 @@
 import json
 from io import BytesIO
-from assessment_data import evidence_status, measures_text
+from assessment_data import display_status, measures_text
+from curriculum_ui import report_title
 from textwrap import wrap
 
 from openpyxl import Workbook
@@ -9,7 +10,7 @@ from openpyxl.utils import get_column_letter
 
 
 def class_topic_workbook(year, grade, section, term, topic, learners):
-    """Export the full roster, including learners without an entry for this topic."""
+    """Export the full roster, including students without an entry for this topic."""
     book = Workbook()
     sheet = book.active
     sheet.title = "Class topic report"
@@ -17,14 +18,14 @@ def class_topic_workbook(year, grade, section, term, topic, learners):
     sheet.freeze_panes = "C5"
     observation_only = topic["subject"] == "Health and Physical Education"
     objectives = [] if observation_only else topic["objectives"]
-    headers = ["Roll number", "Learner", "Assessment status", *(o["text"] for o in objectives)]
+    headers = ["Roll number", "Student", "Assessment status", *(o["text"] for o in objectives)]
     widths = [14, 27, 21] + [32] * len(objectives)
     if observation_only:
         headers.extend(["Checklist scores", "Strength", "Area for improvement", "Way forward"])
         widths.extend([65, 36, 36, 36])
 
     for row, text in enumerate([
-        "Class topic report · " + topic["title"],
+        "Class topic report · " + report_title(topic),
         f"{year}   /   Class {grade}   /   Section {section}   /   Term {term}   /   {topic['subject']}",
     ], start=1):
         sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=len(headers))
@@ -41,7 +42,7 @@ def class_topic_workbook(year, grade, section, term, topic, learners):
     sheet.row_dimensions[4].height = min(409, 17 * max(len(wrap(h, w-4)) for h, w in zip(headers, widths)) + 9)
 
     for row, (learner, entry) in enumerate(learners, start=5):
-        status = evidence_status(entry, topic)
+        status = display_status(entry, topic)
         ratings = json.loads(entry["ratings"]) if entry else {}
         values = [learner["roll"], learner["name"] + (" (left class)" if learner["archived"] else ""), status]
         if observation_only:

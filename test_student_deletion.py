@@ -66,7 +66,7 @@ class StudentDeletionTest(unittest.TestCase):
             students = data.report_roster(self.db, self.scope, term)
             self.assertEqual([s["id"] for s in students], [self.keep])
             rows = result_rows(self.db, students, "Arts Education", term, [])
-            self.assertEqual([r["Learner"] for r in rows], ["Keep Student"])
+            self.assertEqual([r["Student"] for r in rows], ["Keep Student"])
             exports = emis_exchange.assessment_rows(self.db, self.scope, "Arts Education", term, [])
             self.assertEqual([r[5] for r in exports], ["Keep Student"])
         with self.db:
@@ -86,8 +86,8 @@ class StudentDeletionTest(unittest.TestCase):
         self.assertTrue(self.db.execute("SELECT 1 FROM student WHERE id=?", (self.remove,)).fetchone())
 
     def test_roster_confirmation_and_all_report_pages(self):
-        menu = lambda: next(w for w in self.app.radio if w.label == "Workspace")
-        menu().set_value("Class roster").run()
+        menu = lambda page: self.app.button(key="nav_" + page).click().run()
+        menu("Students")
         self.app.button(key=f"remove_{self.remove}").click().run()
         self.assertTrue(any("permanently deletes" in w.value for w in self.app.warning))
         self.assertFalse(any(w.label == "Last day in class" for w in self.app.date_input))
@@ -97,12 +97,14 @@ class StudentDeletionTest(unittest.TestCase):
         next(b for b in self.app.button if b.label == "Confirm removal").click().run()
         self.assertFalse(self.app.exception)
         self.assertTrue(all(n == 0 for n in self.counts(self.remove).values()))
-        for page in ("View individual results", "View consolidated results", "Provide strand rating", "Term review and print"):
-            menu().set_value(page).run()
+        for page in ("Student results", "Class results", "Progress reports", "Strand ratings"):
+            menu("Strand ratings" if page == "Strand ratings" else "Reports")
+            if page != "Strand ratings":
+                next(w for w in self.app.radio if w.label == "Report").set_value(page).run()
             self.assertFalse(self.app.exception, page)
             self.assertFalse(any("Delete Student" in b.label for b in self.app.button), page)
-            if page == "View consolidated results":
-                self.assertEqual(list(self.app.dataframe[0].value["Learner"]), ["Keep Student"])
+            if page == "Class results":
+                self.assertEqual(list(self.app.dataframe[0].value["Student"]), ["Keep Student"])
 
 
 if __name__ == "__main__":

@@ -30,7 +30,8 @@ class ExchangeTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ex.save(db,scope,"007",[rows[0],bad],changes)
                 self.assertEqual(db.execute("SELECT count(*) FROM emis_link").fetchone()[0],0)
-            next(w for w in app.radio if w.label=="Workspace").set_value("EMIS exchange").run()
+            app.button(key="nav_Settings & help").click().run()
+            next(w for w in app.radio if w.label=="Settings").set_value("EMIS exchange").run()
             next(w for w in app.text_input if w.label=="School code").set_value("007").run()
             next(w for w in app.radio if w.label=="Enter codes").set_value("With Excel").run()
             app.file_uploader[0].upload("roster.xlsx",data).run()

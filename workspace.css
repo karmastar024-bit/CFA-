@@ -57,4 +57,37 @@
  .portfolio-header span {font-size:.7rem}
  .portfolio-header p {font-size:.78rem}
 }
+
+/* Compact navigation and assessment context. */
+.menu-logos {justify-content:flex-start;gap:1.25rem;margin-bottom:.5rem}
+.menu-logos img {width:48px;height:auto}
+.masthead {padding-bottom:.65rem;margin-bottom:.6rem}
+.masthead strong {font-size:1.15rem}
+.portfolio-header {grid-template-columns:62px minmax(0,1fr) 62px;padding-bottom:.8rem;margin-bottom:.8rem;gap:1rem}
+.portfolio-header strong {font-size:1rem}
+.portfolio-header span {font-size:.76rem;margin-top:.1rem}
+.portfolio-header h2 {font-size:1.1rem;padding:.35rem 0 .1rem}
+.portfolio-header p {font-size:.78rem}
+[data-testid="stSidebar"] [data-testid="stButton"] button {justify-content:flex-start;min-height:2.7rem;border-radius:9px}
+.st-key-context_bar {background:#ffffffa8;border-radius:12px}
+/* Pin the outer block so the full assessment, including feedback, is its scroll area. */
+.stMain .stVerticalBlock > div:has(> .st-key-assessment_identity) {position:sticky;top:3.8rem;z-index:50;background:#f5f7f1;border-radius:12px;box-shadow:0 3px 12px #183d521c}
+.stMain:has(.st-key-assessment_identity) {scroll-padding-top:12rem}
+.stMain:has(.st-key-assessment_identity) .portfolio-header {display:none}
+.stMain:has(.st-key-assessment_identity) .block-container {padding-top:4rem}
+.stMain:has(.st-key-assessment_identity) h1 {font-size:1.45rem;padding:.15rem 0}
+.assessment-identity {padding:.8rem 1rem;border-left:4px solid #31586b}
+.assessment-identity strong,.assessment-identity span,.assessment-identity small {display:block}
+.assessment-identity strong {font-size:1.2rem;color:#183d52}
+.assessment-identity span {margin-top:.2rem;font-weight:600}
+.assessment-identity small {color:#425d64;margin-top:.2rem}
+@media(max-width:800px) {
+ .st-key-context_bar [data-testid="stHorizontalBlock"] {flex-wrap:wrap;gap:.5rem}
+ .st-key-context_bar [data-testid="stColumn"] {min-width:100px;flex:1 1 28%}
+ .portfolio-header {grid-template-columns:44px minmax(0,1fr) 44px;gap:.5rem}
+ .portfolio-header strong {font-size:.85rem}
+ .portfolio-header span {font-size:.65rem}
+ .portfolio-header h2 {font-size:.95rem}
+ .assessment-identity strong {font-size:1rem}
+}
 </style>

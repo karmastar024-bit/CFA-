@@ -56,7 +56,7 @@ def read_roster(data):
                 raise ValueError(f"Row {number} repeats roll number {key}. Use one row per learner.")
             learners[key] = value
         if not learners:
-            raise ValueError("Enter at least one learner below the headings.")
+            raise ValueError("Enter at least one student below the headings.")
         return learners
     finally:
         book.close()

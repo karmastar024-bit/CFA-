@@ -30,6 +30,13 @@ def setup(db):
             PRIMARY KEY(student_id,subject,period,strand));
         CREATE TABLE IF NOT EXISTS report_details (
             student_id INTEGER REFERENCES student(id),term TEXT,data TEXT NOT NULL,PRIMARY KEY(student_id,term));
+        CREATE TABLE IF NOT EXISTS assessment_draft (
+            student_id INTEGER REFERENCES student(id),subject TEXT,term TEXT,source TEXT,
+            payload TEXT NOT NULL, PRIMARY KEY(student_id,subject,term,source));
+        CREATE TABLE IF NOT EXISTS app_setting (key TEXT PRIMARY KEY,value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS teaching_setting (
+            year INTEGER,grade TEXT,section TEXT,subject TEXT,data TEXT NOT NULL,
+            PRIMARY KEY(year,grade,section,subject));
     """)
 
 
@@ -110,16 +117,16 @@ def add_learner(db, scope, roll, name, term, day):
 
 
 def remove_learner(db, scope, sid, roll):
-    """Permanently delete one learner and all their records, across subjects and terms."""
+    """Permanently delete one student and all their records, across subjects and terms."""
     db.execute("SAVEPOINT remove_learner")
     try:
         member = db.execute("""SELECT id FROM student
             WHERE id=? AND year=? AND grade=? AND section=? AND roll=?""", (sid, *scope, roll)).fetchone()
         if not member:
-            raise ValueError("The roster changed. Reopen the learner before removing them.")
+            raise ValueError("The roster changed. Reopen the student before removing them.")
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         # Children first, including optional moderation records and legacy departures.
-        for table in ("activity_record", "entry", "judgment_review", "judgment", "report_details",
+        for table in ("assessment_draft", "activity_record", "entry", "judgment_review", "judgment", "report_details",
                       "emis_link", "membership", "roster_departure"):
             if table in tables:
                 db.execute(f'DELETE FROM "{table}" WHERE student_id=?', (sid,))
@@ -138,7 +145,7 @@ def store_evidence(db, key, topic, status, ratings, notes, measures):
     member = db.execute("""SELECT s.roll,m.joined_term FROM student s LEFT JOIN membership m
         ON m.student_id=s.id WHERE s.id=?""",(key[0],)).fetchone()
     if not member or member["roll"] is None or (member["joined_term"] or "") > key[2]:
-        raise ValueError("The learner is no longer active for this term. Reopen the roster.")
+        raise ValueError("The student is no longer active for this term. Reopen the roster.")
     if status != "Assessed":
         ratings, measures, notes = {}, {}, {}
     db.execute("""INSERT INTO entry VALUES(?,?,?,?,?,?,?,?,?)
@@ -149,3 +156,35 @@ def store_evidence(db, key, topic, status, ratings, notes, measures):
         ON CONFLICT(student_id,subject,term,source) DO UPDATE SET status=excluded.status,measures=excluded.measures""",
         (*key,status,json.dumps(measures)))
 
+
+
+def record_snapshot(db, key):
+    record = db.execute('SELECT * FROM evidence WHERE ' + MATCH, key).fetchone()
+    draft = db.execute('SELECT payload FROM assessment_draft WHERE ' + MATCH, key).fetchone()
+    return (dict(record) if record else None, draft[0] if draft else None)
+
+
+def save_work(db, key, topic, payload, baseline, *, draft=False):
+    """Save atomically, rejecting stale screens and removed students."""
+    with db:
+        db.execute('BEGIN IMMEDIATE')
+        if record_snapshot(db, key) != baseline:
+            raise ValueError('This assessment changed in another session. Reopen it before saving.')
+        member = db.execute('SELECT s.roll,m.joined_term FROM student s LEFT JOIN membership m ON m.student_id=s.id WHERE s.id=?', (key[0],)).fetchone()
+        if not member or member[0] is None or (member[1] or '') > key[2]:
+            raise ValueError('This student was removed. Reopen Students to choose an active student.')
+        if draft:
+            db.execute('''INSERT INTO assessment_draft VALUES(?,?,?,?,?)
+                ON CONFLICT(student_id,subject,term,source) DO UPDATE SET payload=excluded.payload''',
+                (*key, json.dumps(payload)))
+        else:
+            store_evidence(db, key, topic, payload['status'], payload['ratings'], payload['notes'], payload['measures'])
+            db.execute('DELETE FROM assessment_draft WHERE ' + MATCH, key)
+
+
+def display_status(entry, topic, has_draft=False):
+    if has_draft:
+        return 'Draft'
+    status = evidence_status(entry, topic)
+    return {'No entry': 'Not started', 'Assessed': 'Completed', 'Incomplete': 'Draft',
+            'Narrative only': 'Draft'}.get(status, status)

@@ -9,11 +9,11 @@ from openpyxl.utils import get_column_letter
 def learner_workbook(learner, year, grade, section, term, subject, report):
     book = Workbook()
     sheet = book.active
-    sheet.title = "Learner report"
+    sheet.title = "Student report"
     sheet.sheet_view.showGridLines = False
     sheet.freeze_panes = "B5"
     for row, text in enumerate([
-        "Learner report · " + learner,
+        "Student report · " + learner,
         f"{year}   /   Class {grade}   /   Section {section}   /   Term {term}   /   {subject}",
     ], start=1):
         sheet.merge_cells(start_row=row, start_column=1, end_row=row, end_column=6)
