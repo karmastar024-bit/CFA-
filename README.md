@@ -30,7 +30,13 @@ Both workbook logos use transparent PNGs with proportional sizing. See [assets/R
 
 Or install `requirements.txt` in a virtual environment and use `python -m streamlit run app.py`.
 
-The local SQLite database is `data/classroom.sqlite`; set `CFA_DATABASE` to use another path. Schema additions preserve existing data. This prototype has no login or role management and is intended for local use. Back up the database with the app closed. Source workbooks and databases are excluded from Git.
+The local SQLite database is `data/classroom.sqlite`. Set `CFA_DATABASE` to use another path. Schema additions preserve existing data. This prototype has no login or role management and is intended for local use. Back up the database with the app closed.
+
+## Updating Streamlit Cloud
+
+Keep student records out of GitHub. Use fictional data only in a public demo. Upload the application files and both logos together, including the blank `progress_template.xlsx`. Exclude `data/`, `__pycache__/`, secrets and local workbooks. Ignore rules do not remove previously uploaded files or their history.
+
+The app checks for the older assessment menu still in memory when a running server receives the Overview update. If a deployment still fails, check the logs under **Manage app**. Back up any work saved only in Cloud before rebooting. [Streamlit Community Cloud does not guarantee local file persistence](https://docs.streamlit.io/develop/concepts/connections/connecting-to-data).
 
 ## Removing a student
 

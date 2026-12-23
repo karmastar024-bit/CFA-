@@ -1,6 +1,32 @@
 import json
+import sys
+from importlib import invalidate_caches, reload
 from pathlib import Path
 import streamlit as st
+
+ROOT = Path(__file__).resolve().parent
+
+
+def refresh_legacy_workspace():
+    """Recover from a live Cloud update that retained the pre-Overview modules."""
+    outline = sys.modules.get('assessment_outline')
+    data_module = sys.modules.get('assessment_data')
+    if not (hasattr(outline, 'graded_learners') and not hasattr(outline, 'show_overview')
+            or hasattr(data_module, 'store_evidence') and not hasattr(data_module, 'display_status')):
+        return
+
+    # Reload dependencies before callers that imported their functions by name.
+    invalidate_caches()
+    for name in ('assessment_data', 'assessment_outline', 'emis_exchange', 'learner_picker',
+                 'rubric_view', 'class_report_excel', 'report_excel', 'roster_excel',
+                 'consolidated_results', 'term_review'):
+        module = sys.modules.get(name)
+        if module is not None and Path(module.__file__).resolve() == ROOT / f'{name}.py':
+            reload(module)
+
+
+refresh_legacy_workspace()
+
 import emis_exchange
 import assessment_data as data
 from database import connect
@@ -16,7 +42,6 @@ from term_review import show_review, render_print
 from learner_picker import choose_learner
 from school_settings import show_settings
 
-ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title='CFA Teacher Workspace', page_icon='📚', layout='wide')
 
 
